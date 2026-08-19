@@ -53,131 +53,8 @@ class IMEICollectorGUI:
         self.field_vars = {}
         self.find_tools()
         self.setup_ui()
-        # Kiểm tra libimobiledevice khi khởi động (chỉ trên Mac)
-        if platform.system() == "Darwin":
-            self.check_and_install_libimobiledevice()
     
-    def check_and_install_libimobiledevice(self):
-        """Kiểm tra và tự động cài libimobiledevice trên Mac"""
-        # Kiểm tra đã cài chưa
-        try:
-            result = subprocess.run(['which', 'ideviceinfo'], 
-                                  capture_output=True, text=True)
-            if result.returncode == 0:
-                self.update_status("✅ libimobiledevice: OK", self.success_color)
-                return True
-        except:
-            pass
-        
-        # Chưa cài → hiển thị hộp thoại
-        response = messagebox.askyesno(
-            "Cần cài đặt công cụ",
-            "App cần libimobiledevice để đọc thông tin iPhone.\n\n"
-            "Bạn có muốn tự động cài đặt không?\n\n"
-            "(Cần nhập mật khẩu Mac)"
-        )
-        
-        if response:
-            # Tự động cài
-            self.auto_install_libimobiledevice()
-        else:
-            # Hướng dẫn cài thủ công
-            messagebox.showinfo(
-                "Hướng dẫn cài thủ công",
-                "Mở Terminal và chạy lệnh:\n\n"
-                "brew install libimobiledevice\n\n"
-                "Sau đó khởi động lại app."
-            )
-            self.root.quit()
-    
-    def auto_install_libimobiledevice(self):
-        """Tự động cài libimobiledevice"""
-        install_window = tk.Toplevel(self.root)
-        install_window.title("Đang cài đặt...")
-        install_window.geometry("400x200")
-        install_window.configure(bg=self.bg_color)
-        
-        status_label = tk.Label(
-            install_window,
-            text="Đang cài đặt libimobiledevice...\nVui lòng đợi 2-5 phút...",
-            bg=self.bg_color,
-            fg=self.fg_color,
-            font=("Arial", 12)
-        )
-        status_label.pack(pady=50)
-        
-        def install_thread():
-            try:
-                # Kiểm tra Homebrew
-                result = subprocess.run(['which', 'brew'], 
-                                      capture_output=True, text=True)
-                if result.returncode != 0:
-                    # Cài Homebrew trước
-                    status_label.config(text="Đang cài Homebrew...\n(Lần đầu có thể mất 10 phút)")
-                    
-                    # Mở Terminal để cài Homebrew (cần tương tác)
-                    script = '''
-                    tell application "Terminal"
-                        activate
-                        do script "/bin/bash -c \\"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\\""
-                    end tell
-                    '''
-                    subprocess.run(['osascript', '-e', script])
-                    
-                    messagebox.showinfo(
-                        "Cài Homebrew",
-                        "Terminal đã mở để cài Homebrew.\n\n"
-                        "Làm theo hướng dẫn trong Terminal,\n"
-                        "sau đó khởi động lại app."
-                    )
-                    install_window.destroy()
-                    self.root.quit()
-                    return
-                
-                # Cài libimobiledevice
-                status_label.config(text="Đang cài libimobiledevice...\nVui lòng đợi...")
-                
-                process = subprocess.Popen(
-                    ['brew', 'install', 'libimobiledevice'],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True
-                )
-                
-                stdout, stderr = process.communicate()
-                
-                if process.returncode == 0:
-                    install_window.destroy()
-                    messagebox.showinfo(
-                        "Thành công",
-                        "Đã cài đặt libimobiledevice!\n\nApp sẵn sàng sử dụng."
-                    )
-                    self.update_status("✅ libimobiledevice: OK", self.success_color)
-                else:
-                    install_window.destroy()
-                    messagebox.showerror(
-                        "Lỗi",
-                        f"Không thể cài đặt tự động.\n\n"
-                        f"Vui lòng chạy thủ công:\n"
-                        f"brew install libimobiledevice\n\n"
-                        f"Lỗi: {stderr}"
-                    )
-                    self.root.quit()
-            
-            except Exception as e:
-                install_window.destroy()
-                messagebox.showerror(
-                    "Lỗi",
-                    f"Không thể cài đặt tự động.\n\n"
-                    f"Vui lòng chạy thủ công:\n"
-                    f"brew install libimobiledevice\n\n"
-                    f"Lỗi: {str(e)}"
-                )
-                self.root.quit()
-        
-        # Chạy trong thread riêng
-        thread = threading.Thread(target=install_thread, daemon=True)
-        thread.start()        
+     
     def find_tools(self):
         """Tìm đường dẫn libimobiledevice tools"""
         script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -466,7 +343,8 @@ class IMEICollectorGUI:
         ).pack(side="right")
         
         self.update_output_display()
-        
+        if self.is_mac and not self.ideviceinfo_path:
+            self.root.after(1000, self.check_and_install_libimobiledevice)        
     def select_all_fields(self):
         for var in self.field_vars.values():
             var.set(True)
@@ -782,7 +660,127 @@ class IMEICollectorGUI:
                     "Lỗi",
                     f"Không tìm thấy ideviceinfo trong thư mục này!"
                 )
-
+    def check_and_install_libimobiledevice(self):
+        """Kiểm tra và tự động cài libimobiledevice trên Mac"""
+        # Kiểm tra đã cài chưa
+        try:
+            result = subprocess.run(['which', 'ideviceinfo'], 
+                                  capture_output=True, text=True)
+            if result.returncode == 0:
+                self.update_status("✅ libimobiledevice: OK", self.success_color)
+                return True
+        except:
+            pass
+        
+        # Chưa cài → hiển thị hộp thoại
+        response = messagebox.askyesno(
+            "Cần cài đặt công cụ",
+            "App cần libimobiledevice để đọc thông tin iPhone.\n\n"
+            "Bạn có muốn tự động cài đặt không?\n\n"
+            "(Cần nhập mật khẩu Mac)"
+        )
+        
+        if response:
+            # Tự động cài
+            self.auto_install_libimobiledevice()
+        else:
+            # Hướng dẫn cài thủ công
+            messagebox.showinfo(
+                "Hướng dẫn cài thủ công",
+                "Mở Terminal và chạy lệnh:\n\n"
+                "brew install libimobiledevice\n\n"
+                "Sau đó khởi động lại app."
+            )
+            self.root.quit()
+    
+    def auto_install_libimobiledevice(self):
+        """Tự động cài libimobiledevice"""
+        install_window = tk.Toplevel(self.root)
+        install_window.title("Đang cài đặt...")
+        install_window.geometry("400x200")
+        install_window.configure(bg=self.bg_color)
+        
+        status_label = tk.Label(
+            install_window,
+            text="Đang cài đặt libimobiledevice...\nVui lòng đợi 2-5 phút...",
+            bg=self.bg_color,
+            fg=self.fg_color,
+            font=("Arial", 12)
+        )
+        status_label.pack(pady=50)
+        
+        def install_thread():
+            try:
+                # Kiểm tra Homebrew
+                result = subprocess.run(['which', 'brew'], 
+                                      capture_output=True, text=True)
+                if result.returncode != 0:
+                    # Cài Homebrew trước
+                    status_label.config(text="Đang cài Homebrew...\n(Lần đầu có thể mất 10 phút)")
+                    
+                    # Mở Terminal để cài Homebrew (cần tương tác)
+                    script = '''
+                    tell application "Terminal"
+                        activate
+                        do script "/bin/bash -c \\"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\\""
+                    end tell
+                    '''
+                    subprocess.run(['osascript', '-e', script])
+                    
+                    messagebox.showinfo(
+                        "Cài Homebrew",
+                        "Terminal đã mở để cài Homebrew.\n\n"
+                        "Làm theo hướng dẫn trong Terminal,\n"
+                        "sau đó khởi động lại app."
+                    )
+                    install_window.destroy()
+                    self.root.quit()
+                    return
+                
+                # Cài libimobiledevice
+                status_label.config(text="Đang cài libimobiledevice...\nVui lòng đợi...")
+                
+                process = subprocess.Popen(
+                    ['brew', 'install', 'libimobiledevice'],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True
+                )
+                
+                stdout, stderr = process.communicate()
+                
+                if process.returncode == 0:
+                    install_window.destroy()
+                    messagebox.showinfo(
+                        "Thành công",
+                        "Đã cài đặt libimobiledevice!\n\nApp sẵn sàng sử dụng."
+                    )
+                    self.update_status("✅ libimobiledevice: OK", self.success_color)
+                else:
+                    install_window.destroy()
+                    messagebox.showerror(
+                        "Lỗi",
+                        f"Không thể cài đặt tự động.\n\n"
+                        f"Vui lòng chạy thủ công:\n"
+                        f"brew install libimobiledevice\n\n"
+                        f"Lỗi: {stderr}"
+                    )
+                    self.root.quit()
+            
+            except Exception as e:
+                install_window.destroy()
+                messagebox.showerror(
+                    "Lỗi",
+                    f"Không thể cài đặt tự động.\n\n"
+                    f"Vui lòng chạy thủ công:\n"
+                    f"brew install libimobiledevice\n\n"
+                    f"Lỗi: {str(e)}"
+                )
+                self.root.quit()
+        
+        # Chạy trong thread riêng
+        thread = threading.Thread(target=install_thread, daemon=True)
+        thread.start()   
 def main():
     root = tk.Tk()
     app = IMEICollectorGUI(root)
