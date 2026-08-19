@@ -660,7 +660,8 @@ class IMEICollectorGUI:
                 messagebox.showerror(
                     "Lỗi",
                     f"Không tìm thấy ideviceinfo trong thư mục này!"
-
+                )
+    
     def check_and_install_libimobiledevice(self):
         """Kiểm tra và tự động cài libimobiledevice trên Mac"""
         try:
