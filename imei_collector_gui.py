@@ -344,7 +344,8 @@ class IMEICollectorGUI:
         
         self.update_output_display()
         if self.is_mac and not self.ideviceinfo_path:
-            self.root.after(1000, self.check_and_install_libimobiledevice)        
+            self.root.after(1000, self.check_and_install_libimobiledevice)
+            
     def select_all_fields(self):
         for var in self.field_vars.values():
             var.set(True)
@@ -660,17 +661,23 @@ class IMEICollectorGUI:
                     "Lỗi",
                     f"Không tìm thấy ideviceinfo trong thư mục này!"
                 )
-    def check_and_install_libimobiledevice(self):
-        """Kiểm tra và tự động cài libimobiledevice trên Mac"""
-        # Kiểm tra đã cài chưa
-        try:
-            result = subprocess.run(['which', 'ideviceinfo'], 
-                                  capture_output=True, text=True)
+def check_and_install_libimobiledevice(self):
+    """Kiểm tra và tự động cài libimobiledevice trên Mac"""
+    # Kiểm tra đã cài chưa
+    try:
+        result = subprocess.run(['which', 'ideviceinfo'], 
+                              capture_output=True, text=True, timeout=2)
+        if result.returncode == 0:
+            self.ideviceinfo_path = result.stdout.strip()  # ← THÊM DÒNG NÀY
+            result = subprocess.run(['which', 'idevice_id'], 
+                                  capture_output=True, text=True, timeout=2)
             if result.returncode == 0:
+                self.idevice_id_path = result.stdout.strip()  # ← THÊM DÒNG NÀY
                 self.update_status("✅ libimobiledevice: OK", self.success_color)
                 return True
-        except:
-            pass
+    except:
+        pass
+    
         
         # Chưa cài → hiển thị hộp thoại
         response = messagebox.askyesno(
@@ -751,6 +758,8 @@ class IMEICollectorGUI:
                 
                 if process.returncode == 0:
                     install_window.destroy()
+                    self.find_tools()
+
                     messagebox.showinfo(
                         "Thành công",
                         "Đã cài đặt libimobiledevice!\n\nApp sẵn sàng sử dụng."
