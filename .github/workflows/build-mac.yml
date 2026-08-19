@@ -1,0 +1,72 @@
+name: Build Mac App
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:  # Cho phép chạy thủ công
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      
+      - name: Install libimobiledevice
+        run: |
+          brew install libimobiledevice
+      
+      - name: Install PyInstaller
+        run: |
+          pip install pyinstaller
+      
+      - name: Build Mac App
+        run: |
+          pyinstaller --onefile --windowed \
+            --name="iPhone Info Collector" \
+            --osx-bundle-identifier="com.yourname.iphoneinfocollector" \
+            imei_collector_gui.py
+      
+      - name: Create DMG
+        run: |
+          # Tạo thư mục tạm
+          mkdir -p dmg_temp
+          
+          # Copy app vào
+          cp -r "dist/iPhone Info Collector.app" dmg_temp/
+          
+          # Tạo link tới Applications
+          ln -s /Applications dmg_temp/Applications
+          
+          # Tạo DMG
+          hdiutil create -volname "iPhone Info Collector" \
+            -srcfolder dmg_temp \
+            -ov -format UDZO \
+            "iPhone_Info_Collector_v1.0.dmg"
+          
+          # Dọn dẹp
+          rm -rf dmg_temp
+      
+      - name: Upload DMG
+        uses: actions/upload-artifact@v3
+        with:
+          name: mac-dmg
+          path: iPhone_Info_Collector_v1.0.dmg
+      
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v1
+        with:
+          files: iPhone_Info_Collector_v1.0.dmg
+          tag_name: v1.0
+          name: Release v1.0
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
