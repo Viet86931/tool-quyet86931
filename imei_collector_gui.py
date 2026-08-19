@@ -660,26 +660,23 @@ class IMEICollectorGUI:
                 messagebox.showerror(
                     "Lỗi",
                     f"Không tìm thấy ideviceinfo trong thư mục này!"
-                )
+
     def check_and_install_libimobiledevice(self):
-    """Kiểm tra và tự động cài libimobiledevice trên Mac"""
-    # Kiểm tra đã cài chưa
-    try:
-        result = subprocess.run(['which', 'ideviceinfo'], 
-                              capture_output=True, text=True, timeout=2)
-        if result.returncode == 0:
-            self.ideviceinfo_path = result.stdout.strip()  # ← THÊM DÒNG NÀY
-            result = subprocess.run(['which', 'idevice_id'], 
+        """Kiểm tra và tự động cài libimobiledevice trên Mac"""
+        try:
+            result = subprocess.run(['which', 'ideviceinfo'], 
                                   capture_output=True, text=True, timeout=2)
             if result.returncode == 0:
-                self.idevice_id_path = result.stdout.strip()  # ← THÊM DÒNG NÀY
-                self.update_status("✅ libimobiledevice: OK", self.success_color)
-                return True
-    except:
-        pass
-    
+                self.ideviceinfo_path = result.stdout.strip()
+                result = subprocess.run(['which', 'idevice_id'], 
+                                      capture_output=True, text=True, timeout=2)
+                if result.returncode == 0:
+                    self.idevice_id_path = result.stdout.strip()
+                    self.update_status("✅ libimobiledevice: OK", self.success_color)
+                    return True
+        except:
+            pass
         
-        # Chưa cài → hiển thị hộp thoại
         response = messagebox.askyesno(
             "Cần cài đặt công cụ",
             "App cần libimobiledevice để đọc thông tin iPhone.\n\n"
@@ -688,10 +685,8 @@ class IMEICollectorGUI:
         )
         
         if response:
-            # Tự động cài
             self.auto_install_libimobiledevice()
         else:
-            # Hướng dẫn cài thủ công
             messagebox.showinfo(
                 "Hướng dẫn cài thủ công",
                 "Mở Terminal và chạy lệnh:\n\n"
@@ -718,14 +713,11 @@ class IMEICollectorGUI:
         
         def install_thread():
             try:
-                # Kiểm tra Homebrew
                 result = subprocess.run(['which', 'brew'], 
                                       capture_output=True, text=True)
                 if result.returncode != 0:
-                    # Cài Homebrew trước
                     status_label.config(text="Đang cài Homebrew...\n(Lần đầu có thể mất 10 phút)")
                     
-                    # Mở Terminal để cài Homebrew (cần tương tác)
                     script = '''
                     tell application "Terminal"
                         activate
@@ -744,7 +736,6 @@ class IMEICollectorGUI:
                     self.root.quit()
                     return
                 
-                # Cài libimobiledevice
                 status_label.config(text="Đang cài libimobiledevice...\nVui lòng đợi...")
                 
                 process = subprocess.Popen(
@@ -759,7 +750,6 @@ class IMEICollectorGUI:
                 if process.returncode == 0:
                     install_window.destroy()
                     self.find_tools()
-
                     messagebox.showinfo(
                         "Thành công",
                         "Đã cài đặt libimobiledevice!\n\nApp sẵn sàng sử dụng."
@@ -787,9 +777,10 @@ class IMEICollectorGUI:
                 )
                 self.root.quit()
         
-        # Chạy trong thread riêng
         thread = threading.Thread(target=install_thread, daemon=True)
-        thread.start()   
+        thread.start()
+
+
 def main():
     root = tk.Tk()
     app = IMEICollectorGUI(root)
@@ -800,6 +791,7 @@ def main():
         pass
     
     root.mainloop()
+
 
 if __name__ == "__main__":
     main()
